@@ -1,0 +1,280 @@
+# Logic App Router (index.js)
+
+A tiny service router that turns a plain object (the **manifest**) plus an optional **system** object into an async callable function named `app`. Calling `app(service, ...args)` resolves `service` to a provider stored on either the system or the manifest, executes it, and returns the result.
+
+It also supports:
+
+- **Lifecycle hooks**: `Symbol.for('setup')` and `Symbol.for('start')`
+- **Nested apps**: object-valued services become sub-app manifests and are cached
+- **Service instantiation**: constructor-valued services can be instantiated and registered
+- **A Process context** passed through calls (and cloned for nested calls)
+- **Manifest memory** with primitive-only storage
+
+---
+
+## Table of contents
+
+- [Concepts](#concepts)
+  - [Manifest](#manifest)
+  - [System](#system)
+  - [Service names and handles](#service-names-and-handles)
+  - [Process](#process)
+- [Lifecycle](#lifecycle)
+- [How service resolution works](#how-service-resolution-works)
+- [Provider types](#provider-types)
+  - [Primitive providers](#primitive-providers)
+  - [Function providers](#function-providers)
+  - [Object providers (sub-apps)](#object-providers-sub-apps)
+  - [Class/constructor providers (instantiate-and-register)](#classconstructor-providers-instantiate-and-register)
+- [Fallback: `$_main`](#fallback-$_main)
+- [Memory](#memory)
+- [Examples](#examples)
+  - [1) Basic string service](#1-basic-string-service)
+  - [2) System vs manifest priority](#2-system-vs-manifest-priority)
+  - [3) Symbols for lifecycle services](#3-symbols-for-lifecycle-services)
+  - [4) Sub-app (object provider) and caching](#4-sub-app-object-provider-and-caching)
+  - [5) Instantiating a class as a service provider](#5-instantiating-a-class-as-a-service-provider)
+- [API notes and gotchas](#api-notes-and-gotchas)
+
+---
+
+## Concepts
+
+### Manifest
+
+The **manifest** is the main service registry. Services are stored as properties with a `$`-prefixed handle:
+
+- service name `'foo'` is stored at `manifest.$foo`
+- symbol service `Symbol.for('start')` is stored at `manifest.$_start`
+
+The router attaches a few special properties to the manifest:
+
+- `manifest.app`: the callable function (the router)
+- `manifest.memory`: a `Map`-like store restricted to primitives (booleans, numbers, strings)
+- `manifest.owner`: set when this app is created as a sub-app (points to the parent `app` function)
+
+### System
+
+The **system** is an optional secondary registry used for:
+
+- lifecycle hooks like `$_start`
+- shared services available to sub-apps
+
+The app uses `details.system` if provided; otherwise it inherits the parent app’s system when running as a sub-app.
+
+### Service names and handles
+
+Internally, service identifiers are converted to **handles** using `Logic.handle(service)`:
+
+- `"name"` → `"$name"`
+- `Symbol.for("start")` → `"$_start"` (using `Symbol.keyFor`)
+
+Anything else throws `TypeError`.
+
+### Process
+
+Every call creates (or clones) a `Process` instance:
+
+- `process.app`: the callable app function
+- `process.argv`: the remaining arguments
+- `process.service`: the requested service identifier
+- `process.handle`: the computed handle (`$...` / `$_...`)
+- `process.scope`: the object where the provider was found (system or manifest)
+- `process.provider`: the resolved provider value
+- `process.output`: the return value of the call
+- `process.owner`: parent app function (only for sub-apps)
+
+If you call `app(process, service, ...)` with an existing `Process`, it clones it via `Object.create(process)`.
+
+---
+
+## Lifecycle
+
+When the exported app starts (`.start()` is called automatically at the bottom of the file):
+
+1. If `manifest.$_setup` exists, it runs `app(Symbol.for('setup'))`.
+2. If `system.$_start` exists and the system has not been started yet, it sets `system[Symbol.for('started')] = true` and runs `app(Symbol.for('start'))`.
+
+This means `$_start` runs **once per system object**, even across multiple apps sharing that system.
+
+---
+
+## How service resolution works
+
+On each call, the router decides whether to read the provider from the **system** or the **manifest**:
+
+- If the service is a **symbol**, it prefers the **system** when it has that handle.
+- If the service is a **string**:
+  - If `manifest.priority !== true` and system has the handle, it uses **system**.
+  - Otherwise it uses **manifest**.
+
+If no provider is found, it can fall back to `$_main` (see below).
+
+---
+
+## Provider types
+
+After resolving `process.provider`, the router dispatches by `typeof provider`:
+
+### Primitive providers
+
+If the provider is a boolean/number/string, it returns it directly.
+
+### Function providers
+
+If the provider is a function:
+
+- If it looks like a constructor (i.e., `provider === provider.prototype.constructor`), it can be **instantiated and registered** (see below).
+- Otherwise it is called with:
+  - `this` bound to `process.scope` (system or manifest)
+  - arguments `(process, ...process.argv)`
+
+### Object providers (sub-apps)
+
+If the provider is an object, it is treated as a **sub-manifest**:
+
+- A new `Logic` instance is created with that object as its manifest
+- It inherits the system and gets `details.owner = parentLogic`
+- The sub-app is cached in `this.cache` keyed by the provider object
+
+Then the call is delegated to the cached sub-app:
+
+- `subapp.app(process, ...process.argv)`
+
+### Class/constructor providers (instantiate and register)
+
+If the provider is a function that is its own prototype constructor, it is treated like a **class**:
+
+- The *next* argument must be the service name to register the instance under
+- It refuses to overwrite an existing service at the same handle
+- It constructs and assigns:
+  - `process.scope[handle] = new Provider(process.system ?? this.system)`
+
+Then it immediately calls the newly registered service.
+
+---
+
+## Fallback: `$_main`
+
+If the resolved provider is `undefined`:
+
+- If a service was provided, it is pushed back onto `process.argv` (so `$_main` can parse it itself).
+- If `process.scope.$_main` exists, it calls:
+  - `app(process, Symbol.for('main'), ...process.argv)`
+- If no service was provided (empty call), it returns `undefined`.
+- Otherwise it throws `ReferenceError("Unknown service: ...")`.
+
+---
+
+## Memory
+
+`manifest.memory` is an instance of `Logic.Memory`, a `Map` that only allows values of type:
+
+- `boolean`, `number`, `string`
+
+Any other value type throws a `TypeError`.
+
+---
+
+## Examples
+
+### 1) Basic string service
+
+```js
+const manifest = {
+  $hello(process, name = 'world') {
+    return `hello ${name}`;
+  }
+};
+
+// import/export wiring depends on your environment; this shows usage conceptually:
+const app = (await new Logic(manifest, { system: {} }).start());
+
+await app('hello', 'Shaikh'); // "hello Shaikh"
+```
+
+### 2) System vs manifest priority
+
+```js
+const system = { $ping: () => 'system' };
+const manifest = { $ping: () => 'manifest' };
+
+// if manifest.priority !== true, system wins when it has the handle
+manifest.priority = false;
+
+const app = await new Logic(manifest, { system }).start();
+await app('ping'); // "system"
+
+manifest.priority = true;
+const app2 = await new Logic(manifest, { system }).start();
+await app2('ping'); // "manifest"
+```
+
+### 3) Symbols for lifecycle services
+
+```js
+const system = {
+  async $_start() {
+    // runs once per system object
+    this.startedAt = Date.now();
+  }
+};
+
+const manifest = {
+  async $_setup() {
+    // runs on each app start if present
+  }
+};
+```
+
+### 4) Sub-app (object provider) and caching
+
+```js
+const manifest = {
+  $math: {
+    $add: (process, a, b) => a + b
+  }
+};
+
+const app = await new Logic(manifest, { system: {} }).start();
+await app('math', 'add', 2, 3); // 5
+
+// subsequent calls reuse the cached sub-app for the same object
+await app('math', 'add', 10, 1); // 11
+```
+
+### 5) Instantiating a class as a service provider
+
+```js
+class Greeter {
+  constructor(system) {
+    this.system = system;
+  }
+  $hi(process, name) {
+    return `hi ${name}`;
+  }
+}
+
+const manifest = {
+  // registering a constructor as a provider
+  $Greeter: Greeter
+};
+
+const app = await new Logic(manifest, { system: {} }).start();
+
+// call: service "Greeter" resolves to the class,
+// next argument supplies the service name where the instance will be stored.
+await app('Greeter', 'greeter', 'hi', 'Faddy'); // "hi Faddy"
+
+// now the instance is registered, so you can call it directly:
+await app('greeter', 'hi', 'Faddy'); // "hi Faddy"
+```
+
+---
+
+## API notes and gotchas
+
+- Services must be addressed by **string** or **global symbol** (`Symbol.for(...)`). Non-global symbols won’t work because `Symbol.keyFor` would return `undefined`.
+- Service properties must be stored with the `$`/`$_` handle names (`$name`, `$_start`, etc.).
+- Object providers are treated as **sub-app manifests**, not plain data.
+- The class-instantiation pathway requires an extra service argument (the registration name), and it prevents overwriting existing services.

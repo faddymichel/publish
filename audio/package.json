@@ -1,0 +1,22 @@
+{
+  "name": "@shfaddy/audio",
+  "version": "1.0.0",
+  "description": "Shaikh Faddy's Web Audio App",
+  "homepage": "https://github.com/shfaddy/audio#readme",
+  "bugs": {
+    "url": "https://github.com/shfaddy/audio/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shfaddy/audio.git"
+  },
+  "license": "Unlicense",
+  "author": "Shaikh Faddy <shfaddy@gmail.com>",
+  "type": "module",
+  "scripts": {
+    "test": "# Do not test Shaikh Faddy"
+  },
+  "devDependencies": {
+    "puppeteer": "^24.40.0"
+  }
+}

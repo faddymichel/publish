@@ -1,0 +1,30 @@
+{
+  "name": "@shfaddy/email",
+  "version": "26.04.30",
+  "description": "Command-Line AI Email",
+  "homepage": "https://github.com/shfaddy/email#readme",
+  "bugs": {
+    "url": "https://github.com/shfaddy/email/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shfaddy/email.git"
+  },
+  "license": "Unlicense",
+  "author": "Faddy Michel <faddy.michel@gmail.com>",
+  "type": "module",
+  "main": "server.js",
+  "exports": {
+    ".": "./server.js",
+    "./*": "./*.js"
+  },
+  "bin": {
+    "email": "./server.js",
+    "faddymichel.email": "./server.js"
+  }
+}
+  "dependencies": {
+    "@google/genai": "^1.40.0",
+    "openai": "^6.18.0"
+  }
+}

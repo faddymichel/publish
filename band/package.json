@@ -1,0 +1,36 @@
+{
+  "name": "@shfaddy/band",
+  "version": "1.0.0",
+  "description": "Shaikh Faddy's Command-Line Band",
+  "keywords": [
+    "shfaddy",
+    "shaikhfaddy",
+    "music",
+    "band",
+    "functional"
+  ],
+  "homepage": "https://github.com/shfaddy/band#readme",
+  "bugs": {
+    "url": "https://github.com/shfaddy/band/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shfaddy/band.git"
+  },
+  "license": "Unlicense",
+  "author": "Shaikh Faddy <shfaddy@gmail.com> (https://github.com/shfaddy#README)",
+  "type": "module",
+  "main": "server.js",
+  "exports": {
+    ".": "./index.js",
+    "./instrument": "./instrument.js",
+    "./*": "./kit/*.js"
+  },
+  "bin": {
+    "shfaddy.band": "./server.js",
+    "band": "shfaddy.band"
+},
+  "scripts": {
+    "test": "# Do not test Shaikh Faddy"
+  }
+}

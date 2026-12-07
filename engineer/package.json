@@ -1,0 +1,41 @@
+{
+  "name": "@shfaddy/engineer",
+  "version": "1.0.0",
+  "description": "Shaikh Faddy's Command-Line AI Engineer",
+  "keywords": [
+    "shfaddy",
+    "shaikhfaddy",
+    "ai",
+    "engineer",
+    "functional",
+    "versatile"
+  ],
+  "homepage": "https://github.com/shfaddy/engineer#readme",
+  "bugs": {
+    "url": "https://github.com/shfaddy/engineer/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shfaddy/engineer.git"
+  },
+  "license": "Unlicense",
+  "author": "Shaikh Faddy <shfaddy@gmail.com> (https://github.com/shfaddy#README)",
+  "type": "module",
+  "main": "server.js",
+  "exports": {
+    ".": "./server.js",
+    "./*": "./*.js"
+  },
+  "bin": {
+    "engineer": "./server.js",
+    "shfaddy.engineer": "./server.js"
+  },
+  "scripts": {
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.116.0",
+    "@google/genai": "^2.16.0",
+    "openai": "^7.4.0"
+  }
+}

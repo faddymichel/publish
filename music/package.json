@@ -1,0 +1,22 @@
+{
+  "name": "@shfaddy/music",
+  "version": "1.0.0",
+  "description": "Shaikh Faddy's Web Music Framework",
+  "homepage": "https://github.com/shfaddy/music#readme",
+  "bugs": {
+    "url": "https://github.com/shfaddy/music/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shfaddy/music.git"
+  },
+  "license": "Unlicense",
+  "author": "Shaikh Faddy <shfaddy@gmail.com>",
+  "type": "module",
+  "scripts": {
+    "test": "# Do not test Shaikh Faddy"
+  },
+  "devDependencies": {
+    "puppeteer": "^24.40.0"
+  }
+}

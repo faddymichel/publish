@@ -1,0 +1,15 @@
+{
+  "name": "ai-engineer-example",
+  "version": "1.0.0",
+  "description": "An example project demonstrating how to use Shaikh Faddy's AI Engineer.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {},
+  "devDependencies": {}
+}

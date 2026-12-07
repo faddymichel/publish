@@ -1,0 +1,11 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+[remote "gh"]
+	url = https://github.com/shfaddy/band.git
+	fetch = +refs/heads/*:refs/remotes/gh/*
+[branch "main"]
+	remote = gh
+	merge = refs/heads/main
